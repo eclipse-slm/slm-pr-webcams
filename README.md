@@ -68,6 +68,13 @@ If the playbook ever needs a collection, role or Python package, add a directory
 workflow of the reusable `build-execution-environment.yml` of `eclipse-slm/slm` (see e.g. `slm-pr-ansible-facts`) and
 reference the image in `profiler.json`.
 
+## CI
+
+The workflow `.github/workflows/ci.yml` runs on pull requests, pushes to `master` and tags, in the default image of the
+ansible_service (`ghcr.io/eclipse-slm/ansible-ee-base:1.0.0`): it checks `profiler.json` (`tests/check_definition.py`),
+runs a syntax check and a smoke test against the CI container itself (`tests/inventory.ini`; without webcams the profiler
+must return an empty `Webcams` submodel).
+
 ## Compatibility
 
 | SLM version | profiler version | playbook contract | notes |
