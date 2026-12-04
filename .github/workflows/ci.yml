@@ -1,0 +1,36 @@
+name: CI
+
+# The profiler has no own execution environment: it runs in the default image of the SLM ansible_service, so the
+# checks run in that image as well.
+on:
+  push:
+    branches: [master]
+    tags: ["*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/eclipse-slm/ansible-ee-base:1.0.0
+      options: --user root
+    env:
+      ANSIBLE_FORCE_COLOR: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check profiler.json
+        run: python3 tests/check_definition.py
+
+      - name: Syntax check
+        run: ansible-playbook -i tests/inventory.ini --syntax-check run.yml
+
+      - name: Smoke test (host without webcams returns an empty submodel)
+        env:
+          ANSIBLE_SHOW_CUSTOM_STATS: "true"
+          ANSIBLE_CALLBACK_RESULT_FORMAT: json
+        run: |
+          ansible-playbook -i tests/inventory.ini run.yml | tee run.log
+          grep -q '"idShort": "Webcams"' run.log
+          grep -q '"id": "Webcams-00000000-0000-0000-0000-000000000001"' run.log
