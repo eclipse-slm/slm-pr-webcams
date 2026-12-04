@@ -1,79 +1,54 @@
 ---
-
-- name: Check input parameter
+- name: Check that the host is an SLM resource
   ansible.builtin.assert:
     that:
-      - (aas_repository_host is defined) and (aas_repository_port is defined)
-      - (aas_registry_host is defined) and (aas_registry_port is defined)
-      - (submodel_registry_host is defined) and (submodel_registry_port is defined)
+      - resource_id is defined
+      - resource_id | string | length > 0
+    fail_msg: "Host variable 'resource_id' is missing (set by the SLM ansible_service for every target host)"
+    quiet: true
 
-- name: Set AAS Repository URL
+- name: Initialise the list of webcams
   ansible.builtin.set_fact:
-    aas_repository_url: "http://{{ aas_repository_host }}:{{aas_repository_port}}"
+    webcam_elements: []
 
-- name: Set AAS Registry URL
-  ansible.builtin.set_fact:
-    aas_registry_url: "http://{{ aas_registry_host }}:{{aas_registry_port}}"
+- name: Find video devices
+  ansible.builtin.find:
+    paths: "{{ webcam_device_dir }}"
+    patterns: "video*"
+    file_type: any
+  register: webcam_video_devices
 
-- name: Set AAS Submodel URL
-  ansible.builtin.set_fact:
-    aas_submodel_url: "http://{{ submodel_registry_host }}:{{submodel_registry_port}}"
-
-
-# tasks file for webcam
-- name: Get Video Devices
-  shell: "find /dev/video*"
-  ignore_errors: true
-  register: cmd_find
-
-- name: Lookup camera infos
-  when: cmd_find.rc == 0
+- name: Detect webcams
+  when: webcam_video_devices.matched > 0
   block:
-    - name: Install v4l-utils - Ubuntu
-      when: ansible_distribution == 'Ubuntu'
+    - name: Install v4l-utils (Ubuntu)
       ansible.builtin.apt:
-        pkg:
-          - v4l-utils
-        update_cache: yes
-      register: apt_result
-      retries: 100
-      delay: 10
-      until: apt_result.rc is not defined
-
-
-    - name: Set Video Device paths
-      ansible.builtin.set_fact:
-        video_device_paths: "{{ cmd_find.stdout_lines }}"
-
-    - name: Filter Video Device paths by webcams
-      ansible.builtin.include_tasks: filter_device_paths.yml
-      loop: "{{ video_device_paths }}"
-
-    - name: Get USB Camera Meta info
-      ansible.builtin.include_tasks: get_usb_camera_meta_info.yml
-      loop: "{{ webcam_device_paths }}"
+        name: v4l-utils
+        update_cache: true
+        lock_timeout: 600
       when:
-          - webcam_device_paths is defined
-          - webcam_device_paths | length > 0
+        - webcam_install_v4l_utils | bool
+        - ansible_facts.distribution == 'Ubuntu'
 
-    - name: Print webcams list
-      ansible.builtin.debug:
-        var: webcams
+    - name: Check video devices
+      ansible.builtin.include_tasks: detect_webcam.yml
+      loop: "{{ webcam_video_devices.files | map(attribute='path') | sort | list }}"
+      loop_control:
+        loop_var: webcam_device_path
 
-- name: Create Submodel Descriptor at Registry and AAS/Submodel at Server
-  when:
-    - webcams is defined
-    - webcams | length > 0
-  block:
-    - name: Register Submodel Descriptor at registry
-      ansible.builtin.include_tasks: helper/register_submodel_registry.yml
-
-    - name: Register AAS/Submodel at server
-      ansible.builtin.include_tasks: register_aas.yml
-
-
-- name: Delete Submodel
-  ansible.builtin.include_tasks: deregister_submodel.yml
-  when: (webcams is not defined) or (webcams | length == 0)
-
-
+- name: Return the submodel to the SLM
+  ansible.builtin.set_stats:
+    data:
+      profiler_submodels: "{{ {resource_id | string: [webcam_submodel]} }}"
+  vars:
+    webcam_submodel:
+      modelType: Submodel
+      id: "{{ webcam_submodel_id_short }}-{{ resource_id }}"
+      idShort: "{{ webcam_submodel_id_short }}"
+      kind: Instance
+      semanticId:
+        type: ExternalReference
+        keys:
+          - type: GlobalReference
+            value: "{{ webcam_semantic_id }}"
+      submodelElements: "{{ webcam_elements }}"

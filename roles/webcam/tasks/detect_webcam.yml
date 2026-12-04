@@ -1,0 +1,62 @@
+---
+# Adds the device `webcam_device_path` to `webcam_elements` if it is a UVC video capture device.
+- name: "Get device info of {{ webcam_device_path }}"
+  ansible.builtin.command: "v4l2-ctl --device={{ webcam_device_path }} --all"
+  register: webcam_v4l2
+  changed_when: false
+  failed_when: false
+
+- name: "Check whether the device is a UVC video capture device: {{ webcam_device_path }}"
+  ansible.builtin.set_fact:
+    webcam_is_capture: >-
+      {{ webcam_v4l2.rc == 0
+         and 'uvcvideo' in webcam_v4l2.stdout
+         and 'Video Capture' in ((webcam_v4l2.stdout.split('Device Caps', 1) + [''])[1].split('Media Driver Info')[0]) }}
+    webcam_model: >-
+      {{ ((webcam_v4l2.stdout | default('') | regex_findall('(?m)^\s*Model\s*:\s*(.+)$'))
+          + (webcam_v4l2.stdout | default('') | regex_findall('(?m)^\s*Card type\s*:\s*(.+)$'))
+          + ['']) | first | trim }}
+
+- name: "Read the USB ids of the webcam {{ webcam_device_path }}"
+  when: webcam_is_capture | bool
+  block:
+    - name: List USB devices
+      ansible.builtin.command: usb-devices
+      register: webcam_usb_devices
+      changed_when: false
+      failed_when: false
+
+    - name: Find the USB device of the webcam
+      ansible.builtin.set_fact:
+        webcam_usb_device: >-
+          {{ (webcam_usb_devices.stdout | default('')).split('T:  Bus=')
+             | select('search', webcam_model | regex_escape) | list | first | default('') if webcam_model | length > 0 else '' }}
+
+    - name: Set the USB ids
+      ansible.builtin.set_fact:
+        webcam_vendor_id: "{{ ((webcam_usb_device | regex_findall('Vendor=([0-9a-fA-F]{4})')) + ['']) | first }}"
+        webcam_prod_id: "{{ ((webcam_usb_device | regex_findall('ProdID=([0-9a-fA-F]{4})')) + ['']) | first }}"
+
+    - name: Get the vendor name
+      ansible.builtin.command: "lsusb -d {{ webcam_vendor_id }}:{{ webcam_prod_id }}"
+      register: webcam_lsusb
+      changed_when: false
+      failed_when: false
+      when: webcam_vendor_id | length > 0 and webcam_prod_id | length > 0
+
+    - name: Add the webcam
+      ansible.builtin.set_fact:
+        webcam_elements: "{{ webcam_elements + [webcam_element] }}"
+      vars:
+        webcam_vendor: >-
+          {{ (webcam_lsusb.stdout | default('')).split(webcam_vendor_id ~ ':' ~ webcam_prod_id) | last | trim
+             if (webcam_lsusb.rc | default(1)) == 0 else '' }}
+        webcam_element:
+          modelType: SubmodelElementCollection
+          idShort: "webcam_{{ webcam_device_path | basename | regex_replace('[^A-Za-z0-9_]', '_') }}"
+          value:
+            - {modelType: Property, idShort: path, valueType: "xs:string", value: "{{ webcam_device_path }}"}
+            - {modelType: Property, idShort: model, valueType: "xs:string", value: "{{ webcam_model }}"}
+            - {modelType: Property, idShort: vendor_id, valueType: "xs:string", value: "{{ webcam_vendor_id }}"}
+            - {modelType: Property, idShort: prod_id, valueType: "xs:string", value: "{{ webcam_prod_id }}"}
+            - {modelType: Property, idShort: vendor, valueType: "xs:string", value: "{{ webcam_vendor }}"}

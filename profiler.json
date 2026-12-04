@@ -1,0 +1,13 @@
+{
+  "id": "91508cd8-dc96-43a9-894c-e7384a381a0e",
+  "name": "webcams",
+  "playbookContract": "1.0",
+  "action": {
+    "actionClass": "AnsibleAction",
+    "actionType": "RUN",
+    "playbook": "run.yml",
+    "connectionTypes": [
+      "ssh"
+    ]
+  }
+}

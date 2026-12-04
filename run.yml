@@ -1,46 +1,11 @@
 ---
-- name: "Create inventory with target host(s)"
-  hosts: localhost
-  connection: local
-  gather_facts: no
-  tasks:
-    - name: Use inventory Helper to setup ansible inventory
-      ansible.builtin.include_role:
-        name: profiler-inventory-helper
-
-- name: Run webcams profiler
-  hosts: all
-  gather_facts: yes
-  become: yes
-  tasks:
-    - name: Assert input parameter
-      ansible.builtin.assert:
-        that:
-          - (resource_id is defined) and (resource_id | length > 0)
-
-    - name: Set aas_id
-      ansible.builtin.set_fact:
-        aas_id: "{{ resource_id }}"
-
-    - name: Set aas_repository
-      ansible.builtin.set_fact:
-        aas_repository_host: "aas-repository"
-        aas_repository_port: 8081
-      when: (aas_repository_host is not defined) or (aas_repository_host | length == 0)
-
-    - name: Set aas_registry
-      ansible.builtin.set_fact:
-        aas_registry_host: "aas-registry"
-        aas_registry_port: 8082
-      when: (aas_registry_host is not defined) or (aas_registry_host | length == 0)
-
-    - name: Set submodel_registry
-      ansible.builtin.set_fact:
-        submodel_registry_host: "submodel-registry"
-        submodel_registry_port: 8083
-      when: (submodel_registry_host is not defined) or (submodel_registry_host | length == 0)
-
-
-    - name: "Include webcam"
-      ansible.builtin.include_role:
-        name: "webcam"
+# Webcams profiler of Eclipse SLM (playbook contract 1.0 of the ansible_service).
+# Detects the USB webcams (UVC video capture devices) of every host in the group `ssh` and returns them as AAS
+# submodel with set_stats (`profiler_submodels.<resource_id>`). Resource Management stores the submodel in the AAS of
+# the resource. Only ansible.builtin is used, so the profiler runs in the default execution environment.
+- name: Profile webcams
+  hosts: ssh
+  gather_facts: true
+  become: true
+  roles:
+    - role: webcam
