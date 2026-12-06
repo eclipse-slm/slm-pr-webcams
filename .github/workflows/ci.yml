@@ -17,7 +17,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/eclipse-slm/ansible-ee-base:1.0.0
+      image: ghcr.io/eclipse-slm/slm-ansible-service/ee-base:2.22-1
       options: --user root
     env:
       ANSIBLE_FORCE_COLOR: "1"
