@@ -63,7 +63,7 @@ ANSIBLE_SHOW_CUSTOM_STATS=true ansible-playbook -i inventory.yml run.yml -K
 
 The playbook only uses modules of `ansible.builtin`. Like other SLM playbooks without additional content (e.g. the
 CODESYS capability), this profiler has **no own execution environment image**: `profiler.json` declares no `image`, so
-the ansible_service runs it in its default image, the Eclipse SLM base image `ghcr.io/eclipse-slm/ansible-ee-base`.
+the ansible_service runs it in its default image, the Eclipse SLM base image `ghcr.io/eclipse-slm/slm-ansible-service/ee-base`.
 If the playbook ever needs a collection, role or Python package, add a directory `execution-environment/` and the
 workflow of the reusable `build-execution-environment.yml` of `eclipse-slm/slm` (see e.g. `slm-pr-ansible-facts`) and
 reference the image in `profiler.json`.
@@ -71,7 +71,7 @@ reference the image in `profiler.json`.
 ## CI
 
 The workflow `.github/workflows/ci.yml` runs on pull requests, pushes to `master` and tags, in the default image of the
-ansible_service (`ghcr.io/eclipse-slm/ansible-ee-base:1.0.0`): it checks `profiler.json` (`tests/check_definition.py`),
+ansible_service (`ghcr.io/eclipse-slm/slm-ansible-service/ee-base:2.22-1`, ansible-core 2.22): it checks `profiler.json` (`tests/check_definition.py`),
 runs a syntax check and a smoke test against the CI container itself (`tests/inventory.ini`; without webcams the profiler
 must return an empty `Webcams` submodel).
 
